@@ -1,0 +1,17 @@
+{
+  "name": "Дон Маре — Цена слова",
+  "short_name": "Дон Маре",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#100e0e",
+  "theme_color": "#100e0e",
+  "icons": [
+    {
+      "src": "apple-touch-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
