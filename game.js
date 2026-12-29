@@ -31,7 +31,83 @@ function title(){
  ui.innerHTML='<section class="home"><div class="eyebrow">Порт-Леоне &nbsp; ◆ &nbsp; 1976</div><h1><span>ДОН</span>МАРЕ</h1><div class="subtitle">ЦЕНА СЛОВА</div><div class="col">'+(slots[last]?btn('resume','Продолжить &nbsp; ›','gold primary'):btn('new','Новая игра &nbsp; ›','gold primary'))+'<div class="row">'+(slots[last]?btn('new','Новая игра'):'')+btn('load','Загрузить')+btn('settings','Настройки')+'</div></div><button class="foot small" data-a="credits">Музыка и авторы</button></section>'
 }
 function picker(kind){
- saveMode=kind;show('slots',{load:'Загрузить игру',new:'Новая игра',save:'Сохранить в слот'}[kind],'<p class="small muted">'+(kind==='save'?'Автосохранение продолжится в выбранном слоте.':'Три независимых слота. После каждого решения игра сохраняется.')+'</p><div class="col">'+slots.map((v,i)=>'<button class="wood slot" data-a="slot:'+i+'" '+(!v&&kind==='load'?'disabled':'')+'><i>0'+(i+1)+'</i><span>'+(v?((v.ending?'Финал':'День '+(1+(v.i>>1)))+' &nbsp; · &nbsp; '+cash(v.cash)+'<small>Репутация '+signed(v.rep)+' &nbsp; / &nbsp; '+date(Math.min(511,v.i))+(slot===i?' &nbsp; • &nbsp; текущий':'')+'</small>'):'Пустой слот')+'</span></button>').join('')+'</div>')
+ saveMode=kind;show('slots',{load:'Загрузить игру',new:'Новая игра',save:'Сохранить в слот'}[kind],'<p class="small muted">'+(kind==='save'?'Автосохранение продолжится в выбранном слоте.':'Три независимых слота. После каждого решения игра сохраняется.')+'</p><div class="col">'+slots.map((v,i)=>'<button class="wood slot" data-a="slot:'+i+'" '+(!v&&kind==='load'?'disabled':'')+'><i>0'+(i+1)+'</i><span>'+(v?((v.ending?'Финал':'День '+(1+(v.i>>1)))+' &nbsp; · &nbsp; '+cash(v.cash)+'<small>Репутация '+signed(v.rep)+' &nbsp; / &nbsp; '+date(Math.min(511,v.i))+(slot===i?' &nbsp; • &nbsp; текущий':'')+'</small>'):'Пустой слот')+'</span></button>').join('')+'</div><div class="row">'+btn('transfer','Перенести на другое устройство','gold')+'</div>')
+}
+async function packSaveCode(){
+ save()
+ const raw=JSON.stringify({slots,settings,last:slot>=0?slot:book.last})
+ const bytes=new TextEncoder().encode(raw)
+ if(typeof CompressionStream!=='undefined'){
+  try{
+   const cs=new CompressionStream('deflate-raw')
+   const w=cs.writable.getWriter();w.write(bytes);w.close()
+   const out=new Uint8Array(await new Response(cs.readable).arrayBuffer())
+   let bin='';for(let i=0;i<out.length;i++)bin+=String.fromCharCode(out[i])
+   return 'DMZ:'+btoa(bin)
+  }catch{}
+ }
+ let bin='';for(let i=0;i<bytes.length;i++)bin+=String.fromCharCode(bytes[i])
+ return 'DM1:'+btoa(bin)
+}
+async function unpackSaveCode(text){
+ const s=text.trim()
+ if(!s)throw new Error('empty')
+ let raw=''
+ if(s.startsWith('{'))raw=s
+ else if(s.startsWith('DMZ:')){
+  const bin=atob(s.slice(4).replace(/\s+/g,''))
+  const bytes=Uint8Array.from(bin,c=>c.charCodeAt(0))
+  const ds=new DecompressionStream('deflate-raw')
+  const w=ds.writable.getWriter();w.write(bytes);w.close()
+  raw=await new Response(ds.readable).text()
+ }else if(s.startsWith('DM1:')){
+  const bin=atob(s.slice(4).replace(/\s+/g,''))
+  raw=new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0)))
+ }else throw new Error('format')
+ const data=JSON.parse(raw)
+ if(!data||!Array.isArray(data.slots)||data.slots.length!==3)throw new Error('bad')
+ return data
+}
+function transferMenu(){
+ const hasAny=slots.some(Boolean)
+ show('transfer','Перенос сохранения',
+  '<p class="small muted">Перенесите прогресс между компьютером, iPhone и Android. Скопируйте код или скачайте файл — и вставьте его на другом устройстве.</p>'+
+  '<div class="row">'+(hasAny?btn('copySave','Скопировать код','gold')+btn('dlSave','Скачать файл'):'<span class="small muted">Сначала начните игру, чтобы экспортировать сохранение.</span>')+'</div>'+
+  '<div class="transferBox"><textarea id="saveInput" rows="3" placeholder="Вставьте код сохранения (DMZ:… или JSON)…"></textarea>'+
+  '<div class="row">'+btn('impSave','Загрузить из кода','gold')+'<label class="btn filePick">Выбрать файл<input id="saveFile" type="file" accept=".json,.txt,.dmsave"></label>'+btn('slots','К слотам')+'</div></div>')
+}
+async function copySave(){
+ try{
+  const code=await packSaveCode()
+  const box=$('saveInput');if(box)box.value=code
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+   await navigator.clipboard.writeText(code)
+   return flash('Код скопирован! Отправьте его на телефон')
+  }
+  if(box){box.focus();box.select();document.execCommand('copy');return flash('Код скопирован! Отправьте его на телефон')}
+ }catch{flash('Выделите код в поле и скопируйте вручную')}
+}
+function downloadSave(){
+ save()
+ const raw=JSON.stringify({slots,settings,last:slot>=0?slot:book.last})
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([raw],{type:'application/json'}))
+ a.download='don-mare-save.json'
+ a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),4000)
+ flash('Файл don-mare-save.json сохранён')
+}
+async function applySaveText(text){
+ try{
+  const data=await unpackSaveCode(text)
+  slots=data.slots
+  if(data.settings)Object.assign(settings,data.settings)
+  const target=(data.last>=0&&slots[data.last])?data.last:slots.findIndex(Boolean)
+  book.last=target>=0?target:0
+  persist()
+  if(target>=0){saveMode='load';useSlot(target);flash('Сохранение загружено!')}
+  else{picker('load');flash('Сохранения перенесены')}
+ }catch{flash('Неверный код или файл сохранения')}
 }
 function chooseSlot(n){
  if(slots[n]&&saveMode!=='load'&&!(saveMode==='save'&&n===slot)){show('overwrite','Перезаписать слот 0'+(n+1)+'?','<p>Предыдущая партия в этом слоте будет потеряна.</p><div class="row">'+btn('slots','Отмена')+btn('commit:'+n,'Перезаписать','red')+'</div>',false)}
@@ -66,7 +142,7 @@ function render(){
  }
 }
 function stats(){show('stats','Семья Маре · '+date(S.i),'<div class="paper"><h3>'+cash(S.cash)+' в кассе</h3>Репутация <b>'+signed(S.rep)+'</b> из ±100 — уважение улицы, доход с районов и поддержка докеров.<p>Страх <b>'+S.fear+'</b> из 100 — от 45 угрозы приносят больше денег, от 70 район платит внеплановую дань.</p><p>Розыск <b>'+S.heat+'</b> из 100 — при 85 полиция проведёт рейд и изымет до $900.</p>Улик — '+S.clue+' · Союзов — '+S.alliances+' · Под контролем — '+S.territory+' · Устранено — '+S.kills+'<p>Звоните по телефону до печати: <b>Тони</b> даёт компромат (+1 улика), <b>Лу</b> сбивает розыск и заминает дела, <b>Роза</b> поднимает уважение и открывает связи, <b>Винс</b> приносит $300 и готовит боевиков к расстрелу.</p><p>Сдержано слов Дона — '+S.good+' · Нарушено — '+S.broken+'</p></div>')}
-function pause(){show('pause','День '+day()+' &nbsp; / &nbsp; '+date(S.i),'<div class="eyebrow">Глава '+(chapter()+1)+' · '+titles[chapter()]+'</div><p>Слот 0'+(slot+1)+' &nbsp; · &nbsp; Автосохранение включено</p><div class="row">'+btn('back','Продолжить','gold')+btn('save','Сохранить')+btn('load','Загрузить')+'</div><div class="row">'+btn('settings','Настройки')+btn('help','Как играть')+btn('new','Новая игра')+btn('home','В меню')+'</div>')}
+function pause(){show('pause','День '+day()+' &nbsp; / &nbsp; '+date(S.i),'<div class="eyebrow">Глава '+(chapter()+1)+' · '+titles[chapter()]+'</div><p>Слот 0'+(slot+1)+' &nbsp; · &nbsp; Автосохранение включено</p><div class="row">'+btn('back','Продолжить','gold')+btn('save','Сохранить')+btn('load','Загрузить')+btn('transfer','Перенос')+'</div><div class="row">'+btn('settings','Настройки')+btn('help','Как играть')+btn('new','Новая игра')+btn('home','В меню')+'</div>')}
 function endDay(){transition(()=>{S.showReport=false;save();render()})}
 function report(){
  let due=S.due.findIndex(v=>v.d<=day())
@@ -103,7 +179,11 @@ function handle(a,n){
  case 'new':case 'load':case 'save':return picker(a)
  case 'slot':return chooseSlot(n)
  case 'commit':return useSlot(n)
- case 'slots':return picker(saveMode)
+ case 'slots':return picker(saveMode||'load')
+ case 'transfer':return transferMenu()
+ case 'copySave':return copySave()
+ case 'dlSave':return downloadSave()
+ case 'impSave':return applySaveText(($('saveInput')?.value)||'')
  case 'home':save();return title()
  case 'resume':saveMode='load';return useSlot(book.last)
  
@@ -141,6 +221,7 @@ document.addEventListener('click',ev=>{
  let b=ev.target.closest('button[data-a]');if(!b||b.disabled)return
  activate();let [a,n]=b.dataset.a.split(':');handle(a,+n)
 })
+document.addEventListener('change',ev=>{if(ev.target.id==='saveFile'&&ev.target.files?.[0]){const r=new FileReader();r.onload=()=>applySaveText(String(r.result||''));r.readAsText(ev.target.files[0])}})
 document.addEventListener('input',ev=>{let k=ev.target.dataset.var;if(k){settings[k]=+ev.target.value;if(k==='volume'&&settings.volume)settings.paused=false;persist();mix()}})
 window.addEventListener('keydown',e=>{if(e.key==='Escape')backGame();if(!pane&&mode==='play'&&!desk){if(/^[1-6]$/.test(e.key))handle('pick',+e.key-1);if(e.key==='ArrowRight'&&sheetPage<speechPages(cur()).length)handle('forward');if(e.key==='ArrowLeft')handle('previous')}})
 document.body.classList.toggle('nomotion',!settings.motion)

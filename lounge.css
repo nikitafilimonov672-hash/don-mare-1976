@@ -106,6 +106,7 @@ header.ribbon{display:flex;align-items:center;justify-content:space-between;heig
 .screen-pause .row{justify-content:flex-start;gap:calc(var(--uh) * 2)}.screen-pause .row:first-of-type .btn,.screen-pause .btn.gold{padding-inline:calc(var(--uh) * 5)}
 .slot{justify-content:flex-start;gap:calc(var(--uh) * 4);min-height:calc(var(--uh) * 15);font:bold calc(var(--uh) * 4.65) Georgia;padding-inline:calc(var(--uh) * 3);border:0;border-left:calc(var(--uh) * .85) solid #cea561}
 .slot small{font:calc(var(--uh) * 3.4) Arial}.slot i{color:#ffd593;font:bold calc(var(--uh) * 6) Georgia}
+.transferBox{margin-top:calc(var(--uh) * 2.2)}.transferBox textarea{font:calc(var(--uh) * 3.1)/1.25 monospace;font-size:max(16px,calc(var(--uh) * 3.1));min-height:calc(var(--uh) * 16);border-radius:calc(var(--uh) * 1);background:#1a1514;color:#ffebd0;border:1px solid #b5874c;-webkit-user-select:text;user-select:text}.filePick{position:relative;overflow:hidden;cursor:pointer}.filePick input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .screen-bulletin.bulletinSheet{width:min(94%,calc(var(--uh) * 192));height:94%;padding:0;border:0;overflow:hidden}
 .bulletinSheet h2{display:none}.bulletinSheet .body{display:flex;flex-direction:column;overflow:hidden;height:100%}
 .paperIssue,.brief{color:#30231b;background:repeating-linear-gradient(3deg,#82561e05 0 1px,transparent 1px 3px),linear-gradient(111deg,#e7cda1,#ffefd0 63%,#edd5a9)}
